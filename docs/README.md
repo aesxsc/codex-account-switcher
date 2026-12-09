@@ -4,3 +4,4 @@
 - [Shared Core & Windows Host](shared-core.md) — Responsibilities between `SwitcherCore`, the macOS SwiftUI client, `SwitcherHost`, and the Windows WPF client.
 - [Testing](testing.md) — Unified Swift Testing suite, transport fixtures, script checks, and Windows integration/UI checks.
 - [Platform Releases](platform-releases.md) — Version sources, tag validation, code signing/notarization, and unified dual-platform GitHub Releases.
+- [Linux Port](../linux/README.md) — PyQt6 tray client, CLI, Windows account import, usage/subscription refresh, reset automation, and Linux tests.

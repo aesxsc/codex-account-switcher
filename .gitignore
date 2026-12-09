@@ -10,3 +10,10 @@ env.txt
 windows/**/bin/
 windows/**/obj/
 windows/artifacts/
+
+# Linux port
+__pycache__/
+*.py[cod]
+linux/.venv/
+linux/dist/
+*.png.tmp

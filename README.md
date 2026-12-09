@@ -8,7 +8,7 @@
 <h1 align="center">Codex Account Switcher</h1>
 
 <p align="center">
-  <strong>Switch Codex accounts on macOS and Windows.</strong><br>
+  <strong>Switch Codex accounts on macOS, Windows, and Linux.</strong><br>
   Add accounts once, then choose when you need them. No Terminal commands or config-file editing.
 </p>
 
@@ -17,6 +17,7 @@
   <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14%2B-171513?logo=apple&logoColor=white">
   <img alt="macOS Universal (Apple Silicon & Intel)" src="https://img.shields.io/badge/macOS-Universal%20(arm64%20%2B%20x86__64)-171513">
   <img alt="Windows 10/11 x64" src="https://img.shields.io/badge/Windows-10%2F11%20x64-171513">
+  <img alt="Linux" src="https://img.shields.io/badge/Linux-source%20build-171513?logo=linux&logoColor=white">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-171513"></a>
 </p>
 
@@ -35,9 +36,9 @@
 
 <p align="center">Created and maintained by <a href="https://liuzhao1225.github.io/codex-account-switcher/about/creator/">Zhao Liu (GitHub: liuzhao1225)</a> · <a href="https://x.com/liuzhao_666">X</a> · <a href="https://space.bilibili.com/1263732318">Bilibili</a></p>
 
-Codex Account Switcher is a free, open-source native app for managing multiple authorized Codex accounts on macOS and Windows. Add personal, work, or client accounts through browser sign-in once, then switch accounts from the macOS menu bar or Windows system tray.
+Codex Account Switcher is a free, open-source native app for managing multiple authorized Codex accounts on macOS, Windows, and Linux. Add personal, work, or client accounts through browser sign-in once, then switch accounts from the macOS menu bar, Windows system tray, or the Linux tray/window client.
 
-When you confirm a switch, the app closes Codex Desktop (if installed and running), updates `~/.codex/auth.json` atomically, verifies the target identity, and reopens Codex Desktop. CLI-only setups without Codex Desktop installed also switch cleanly. Saved account profiles stay local on your computer.
+When you confirm a switch, the app updates `~/.codex/auth.json` atomically and verifies the target identity. On macOS and Windows it also closes and reopens Codex Desktop when installed and running; Linux switches the CLI login without requiring Codex Desktop. Saved account profiles stay local on your computer.
 
 ## Download
 
@@ -47,6 +48,7 @@ Get the [latest unified release](https://github.com/liuzhao1225/codex-account-sw
 | --- | --- | --- |
 | macOS | macOS 14+, Apple Silicon & Intel (`arm64` + `x86_64`) | [Download DMG](https://github.com/liuzhao1225/codex-account-switcher/releases/latest/download/Codex-Account-Switcher-macos-universal.dmg), open it, and drag the app to Applications |
 | Windows | Windows 10/11, x64 | [Download EXE](https://github.com/liuzhao1225/codex-account-switcher/releases/latest/download/Codex-Account-Switcher-windows-x64.exe) and run it; no separate .NET or Swift SDK required |
+| Linux | X11 or Wayland, Python 3.10+, PyQt6 | Build from source with `./linux/install.sh`; see the [Linux port](linux/README.md) |
 
 ## Features
 
@@ -61,9 +63,9 @@ Get the [latest unified release](https://github.com/liuzhao1225/codex-account-sw
 
 ## Privacy & Architecture
 
-- Saved profiles live in `~/Library/Application Support/Codex Account Switcher/` on macOS (`0700` directories, `0600` files) and `%LOCALAPPDATA%\Codex Account Switcher\` on Windows (current-user ACLs).
+- Saved profiles live in `~/Library/Application Support/Codex Account Switcher/` on macOS (`0700` directories, `0600` files), `%LOCALAPPDATA%\Codex Account Switcher\` on Windows (current-user ACLs), and `$XDG_DATA_HOME/codex-account-switcher` on Linux (`0700`/`0600`).
 - Every `codex app-server` session runs with file-backed credentials (`cli_auth_credentials_store="file"`) and disables background plugin/app sync (`features.plugins=false`, `features.remote_plugin=false`, `features.apps=false`, `features.shell_snapshot=false`) so profile folders stay lightweight.
-- Idle quota sessions expire after 90 seconds, releasing child processes between 5-minute background polls while reusing warm sessions during active UI interactions.
+- macOS and Windows idle quota sessions expire after 90 seconds, releasing child processes between 5-minute background polls while reusing warm sessions during active UI interactions. The Linux port runs bounded one-shot `codex app-server` sessions for usage, login, and reset requests.
 - No developer-operated proxy, telemetry, or third-party forecast polling is included.
 
 ## Development
@@ -83,6 +85,7 @@ Sources/SwitcherCore/           Shared account store, controller, switching, RPC
 Sources/SwitcherHost/           Typed single-pass JSON stdio host for the Windows client
 Sources/SwitcherPlatform/       Win32 private ACLs, extended-path cleanup, and atomic writes
 windows/                        Native Windows WPF/tray client, adapters, and UI/integration checks
+linux/                          Linux PyQt6 tray client, CLI, Windows import, installer, and tests
 Tests/                          Unified Swift Testing suite (core, transport, live subscriptions, macOS UI)
 scripts/                        Test runner, local packaging, and release verification scripts
 docs/                           Architecture, shared-core protocol, testing, and release documentation
@@ -95,6 +98,7 @@ docs/                           Architecture, shared-core protocol, testing, and
 - [Shared core & Windows host](docs/shared-core.md)
 - [Testing](docs/testing.md)
 - [Platform releases](docs/platform-releases.md)
+- [Linux port](linux/README.md)
 
 ## License
 

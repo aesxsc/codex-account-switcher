@@ -2,7 +2,9 @@
 
 ## 1. Core Operation
 
-Codex Account Switcher manages multiple local authentication snapshots for Codex on macOS and Windows. Its primary operation is replacing the active credential in `CODEX_HOME` (`~/.codex/auth.json` on macOS, `%USERPROFILE%\.codex\auth.json` on Windows) atomically and safely.
+Codex Account Switcher manages multiple local authentication snapshots for Codex on macOS, Windows, and Linux. Its primary operation is replacing the active credential in `CODEX_HOME` (`~/.codex/auth.json` on macOS and Linux, `%USERPROFILE%\.codex\auth.json` on Windows) atomically and safely.
+
+The Linux client (`linux/`) uses the same registry, credential snapshot, usage cache, subscription cache, and reset log formats. Because Codex Desktop is not available on Linux, switching is a no-desktop handoff: it syncs the live CLI credential, installs and verifies the selected snapshot, and leaves running CLI sessions untouched. The Linux client talks to isolated `codex app-server` processes for usage, login, identity renewal, and reset consumption using the same protocol as the shared Swift core. It has no self-updater.
 
 ## 2. Module Layout
 

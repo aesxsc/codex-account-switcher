@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codex-account-switcher-linux"
+version = "0.1.0"
+description = "Linux tray client for switching saved Codex CLI accounts"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["PyQt6>=6.5"]
+
+[project.scripts]
+codex-account-switcher = "codex_account_switcher.cli:main"
+cas = "codex_account_switcher.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["codex_account_switcher*"]
+
+[tool.setuptools.package-data]
+codex_account_switcher = ["localization.json", "resources/*.png"]

@@ -23,6 +23,7 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QMenu,
     QMessageBox,
+    QProgressBar,
     QProgressDialog,
     QPushButton,
     QScrollArea,
@@ -175,6 +176,39 @@ class ElidedLabel(QLabel):
             self.setText(elided)
         finally:
             self._applying = False
+
+
+class UsageBar(QWidget):
+    def __init__(self, label: str, percent: int, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        value = max(0, min(100, int(percent)))
+        level = "success" if value >= 50 else ("warning" if value >= 20 else "critical")
+        self.setMinimumWidth(0)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        name = QLabel(label)
+        name.setObjectName("barLabel")
+        name.setFixedWidth(18)
+        layout.addWidget(name)
+        bar = QProgressBar()
+        bar.setObjectName("usageBar")
+        bar.setRange(0, 100)
+        bar.setValue(value)
+        bar.setTextVisible(False)
+        bar.setFixedHeight(7)
+        bar.setProperty("level", level)
+        bar.setToolTip(f"{label}: {value}%")
+        bar.setAccessibleName(f"{label} {value}%")
+        bar.setMinimumWidth(0)
+        bar.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        layout.addWidget(bar, 1)
+        amount = QLabel(f"{value}%")
+        amount.setObjectName("barValue")
+        amount.setFixedWidth(38)
+        amount.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        layout.addWidget(amount)
 
 
 class SettingsDialog(QDialog):
@@ -459,16 +493,29 @@ class MainWindow(QWidget):
         self.setStyleSheet(
             """
             QLabel#appTitle { font-size: 17px; font-weight: 600; }
-            QLabel#sectionLabel { font-size: 11px; font-weight: 700; color: palette(dark); letter-spacing: 1px; }
-            QLabel#muted { color: palette(dark); }
-            QLabel#warning { color: #c47f17; }
-            QLabel#avatar { background: palette(button); border-radius: 19px; font-weight: 700; font-size: 14px; }
-            QLabel#badge { background: palette(highlight); color: palette(highlighted-text); border-radius: 9px; padding: 3px 9px; font-weight: 600; }
-            QFrame#accountRow, QFrame#activeAccountRow { background: palette(alternate-base); border: 1px solid palette(mid); border-radius: 10px; }
-            QFrame#activeAccountRow { border: 1px solid palette(highlight); }
-            QFrame#accountRow:hover { background: palette(midlight); }
+            QLabel#sectionLabel { font-size: 11px; font-weight: 700; color: palette(placeholder-text); letter-spacing: 1px; }
+            QLabel#muted { color: palette(placeholder-text); }
+            QLabel#rowTitle { color: #ffffff; }
+            QLabel#rowMuted { color: #c9d2de; }
+            QLabel#rowWarning { color: #ffb454; }
+            QLabel#barLabel { color: #c9d2de; font-size: 10px; }
+            QLabel#barValue { color: #ffffff; font-size: 10px; font-weight: 600; }
+            QLabel#warning { color: #ffb454; }
+            QLabel#avatar { background: #3d4450; color: #ffffff; border-radius: 19px; font-weight: 700; font-size: 14px; }
+            QLabel#badge { background: #2f6feb; color: #ffffff; border-radius: 9px; padding: 3px 9px; font-weight: 600; }
+            QFrame#accountRow, QFrame#activeAccountRow { background: #2b3038; border: 1px solid #3a404a; border-radius: 10px; }
+            QFrame#activeAccountRow { border: 1px solid #3daee9; }
+            QFrame#accountRow:hover { background: #333a44; }
             QPushButton#primary { font-weight: 600; }
             QPushButton { padding: 6px 12px; }
+            QPushButton#switchButton { background: #2f6feb; color: #ffffff; border: none; border-radius: 6px; padding: 6px 12px; font-weight: 600; }
+            QPushButton#switchButton:hover { background: #3b82f6; }
+            QToolButton#rowMenu { color: #ffffff; background: #3a404a; border: none; border-radius: 6px; padding: 2px 6px; }
+            QToolButton#rowMenu:hover { background: #4a515c; }
+            QProgressBar#usageBar { background: #1c2026; border: none; border-radius: 3px; }
+            QProgressBar#usageBar::chunk { background: #34d399; border-radius: 3px; }
+            QProgressBar#usageBar[level="warning"]::chunk { background: #fbbf24; }
+            QProgressBar#usageBar[level="critical"]::chunk { background: #f87171; }
             """
         )
 
@@ -594,6 +641,7 @@ class MainWindow(QWidget):
             item = self.accounts_layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
+                widget.hide()
                 widget.deleteLater()
         rows = self.service.rows()
         for index, row in enumerate(rows):
@@ -631,6 +679,7 @@ class MainWindow(QWidget):
     def _row_widget(self, row: AccountRow) -> QWidget:
         frame = QFrame(self.accounts_host)
         frame.setObjectName("activeAccountRow" if row.is_active else "accountRow")
+        frame.setMinimumWidth(0)
         frame.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         frame.customContextMenuRequested.connect(
             lambda position, account=row: self._row_menu(account, frame.mapToGlobal(position))
@@ -646,25 +695,32 @@ class MainWindow(QWidget):
         layout.addWidget(avatar)
 
         texts = QVBoxLayout()
-        texts.setSpacing(2)
+        texts.setSpacing(3)
         title_label = ElidedLabel(row.profile.title)
+        title_label.setObjectName("rowTitle")
         font = title_label.font()
         font.setBold(True)
         title_label.setFont(font)
         texts.addWidget(title_label)
         if row.profile.labeled_email:
             email_label = ElidedLabel(row.profile.labeled_email)
-            email_label.setObjectName("muted")
+            email_label.setObjectName("rowMuted")
             texts.addWidget(email_label)
-        usage = self._usage_line(row)
-        usage_label = ElidedLabel(usage)
-        usage_label.setObjectName("muted")
-        usage_label.set_full_text(usage)
-        usage_label.setToolTip(self._usage_tooltip(row))
-        texts.addWidget(usage_label)
+
+        for label, percent, tooltip in self._usage_points(row):
+            bar = UsageBar(label, percent)
+            bar.setToolTip(tooltip)
+            texts.addWidget(bar)
+
+        meta = self._usage_meta(row)
+        meta_label = ElidedLabel(meta)
+        meta_label.setObjectName("rowWarning" if row.usage_error else "rowMuted")
+        meta_label.setToolTip(self._usage_tooltip(row))
+        texts.addWidget(meta_label)
+
         presentation = self.service.presentation(row)
         sub_label = ElidedLabel(presentation["primary"])
-        sub_label.setObjectName("warning" if presentation["needs_update"] else "muted")
+        sub_label.setObjectName("rowWarning" if presentation["needs_update"] else "rowMuted")
         sub_label.setToolTip(presentation["details"])
         texts.addWidget(sub_label)
         layout.addLayout(texts, 1)
@@ -679,10 +735,12 @@ class MainWindow(QWidget):
             right.addWidget(badge)
         else:
             switch = QPushButton(_t(self.service, "switch_short"))
+            switch.setObjectName("switchButton")
             switch.setEnabled(not self._busy)
             switch.clicked.connect(lambda checked=False, profile_id=row.profile.id: self._switch_to(profile_id))
             right.addWidget(switch)
         menu_button = QToolButton()
+        menu_button.setObjectName("rowMenu")
         menu_button.setText("⋯")
         menu_button.setToolTip(_t(self.service, "show_details"))
         menu_button.clicked.connect(
@@ -694,26 +752,44 @@ class MainWindow(QWidget):
         layout.addLayout(right)
         return frame
 
-    def _usage_line(self, row: AccountRow) -> str:
-        if row.usage:
-            parts = []
-            weekly = row.usage.get("remainingPercent")
-            if isinstance(weekly, int):
-                parts.append(f"{weekly}% {_t(self.service, 'weekly')}")
-            if self.service.settings.shows_five_hour_usage:
-                five = row.usage.get("fiveHourRemainingPercent")
-                if isinstance(five, int):
-                    parts.append(f"{five}% {_t(self.service, 'five_hour')}")
-            credits = row.usage.get("resetCreditsRemaining")
-            if isinstance(credits, int) and credits > 0:
-                parts.append(f"{credits} {_t(self.service, 'reset_credits')}")
-            resets_at = row.usage.get("resetsAt")
-            if resets_at:
-                parts.append(_tf(self.service, "resets_on", format_day(resets_at)))
-            return " · ".join(parts)
+    def _usage_points(self, row: AccountRow) -> list[tuple[str, int, str]]:
+        if not row.usage:
+            return []
+        points: list[tuple[str, int, str]] = []
+        weekly = row.usage.get("remainingPercent")
+        if isinstance(weekly, int):
+            tooltip = f"{weekly}% {_t(self.service, 'weekly')}"
+            if row.usage.get("resetsAt"):
+                tooltip += "\n" + _tf(self.service, "resets_on", format_day(row.usage.get("resetsAt")))
+            points.append((_t(self.service, "weekly"), weekly, tooltip))
+        if self.service.settings.shows_five_hour_usage:
+            five = row.usage.get("fiveHourRemainingPercent")
+            if isinstance(five, int):
+                tooltip = f"{five}% {_t(self.service, 'five_hour')}"
+                if row.usage.get("fiveHourResetsAt"):
+                    tooltip += "\n" + _tf(
+                        self.service,
+                        "five_hour_resets_on",
+                        format_day(row.usage.get("fiveHourResetsAt")),
+                    )
+                points.append((_t(self.service, "five_hour"), five, tooltip))
+        return points
+
+    def _usage_meta(self, row: AccountRow) -> str:
+        if not row.usage:
+            if row.usage_error:
+                return f"{_t(self.service, 'no_usage')} · {row.usage_error}"
+            return _t(self.service, "no_usage")
+        parts = []
+        credits = row.usage.get("resetCreditsRemaining")
+        if isinstance(credits, int) and credits > 0:
+            parts.append(f"{credits} {_t(self.service, 'reset_credits')}")
+        resets_at = row.usage.get("resetsAt")
+        if resets_at:
+            parts.append(_tf(self.service, "resets_on", format_day(resets_at)))
         if row.usage_error:
-            return f"{_t(self.service, 'no_usage')} · {row.usage_error}"
-        return _t(self.service, "no_usage")
+            parts.append(row.usage_error)
+        return " · ".join(parts) if parts else _t(self.service, "no_usage")
 
     def _usage_tooltip(self, row: AccountRow) -> str:
         lines = []

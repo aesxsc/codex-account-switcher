@@ -221,7 +221,7 @@ def fake_codex_script(root: Path, *, usage: dict | None = None) -> Path:
     })
     script.write_text(
         f"""#!/usr/bin/env python3
-import json, os, sys
+import json, os, shutil, sys
 state_path = {str(state_path)!r}
 payload = json.loads({payload!r})
 account_id = os.environ.get("CAS_FAKE_ACCOUNT_ID", "a")
@@ -250,8 +250,15 @@ for line in sys.stdin:
                 credits["availableCount"] = 0
                 credits["credits"] = []
         print(json.dumps({{"id": request_id, "result": result}}), flush=True)
+    elif method == "account/login/start":
+        source = os.environ.get("CAS_FAKE_LOGIN_AUTH")
+        if source:
+            shutil.copyfile(source, os.path.join(os.environ["CODEX_HOME"], "auth.json"))
+        print(json.dumps({{"id": request_id, "result": {{"authUrl": "https://example.com/login"}}}}), flush=True)
+        print(json.dumps({{"method": "account/login/completed", "params": {{"success": True}}}}), flush=True)
     elif method == "account/read":
-        print(json.dumps({{"id": request_id, "result": {{"account": {{"accountId": account_id, "email": "fake@example.com"}}}}}}), flush=True)
+        email = os.environ.get("CAS_FAKE_EMAIL", "fake@example.com")
+        print(json.dumps({{"id": request_id, "result": {{"account": {{"accountId": account_id, "email": email}}}}}}), flush=True)
     elif method == "account/rateLimitResetCredit/consume":
         current = state(); current["consumed"] = True; save(current)
         print(json.dumps({{"id": request_id, "result": {{"outcome": "reset"}}}}), flush=True)

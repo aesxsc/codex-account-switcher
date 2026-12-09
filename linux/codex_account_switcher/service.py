@@ -289,11 +289,8 @@ class AccountService:
         profile_id = new_uuid()
         home = self.store.create_profile_directory(profile_id)
         try:
-            process = CodexProcess(home, cancel_event=cancel_event)
-            try:
+            with CodexProcess(home, cancel_event=cancel_event) as process:
                 identity = process.login(open_browser)
-            finally:
-                process.close()
             auth_bytes = (home / "auth.json").read_bytes()
             if not auth_bytes:
                 raise CredentialError("Codex did not save the new login.")

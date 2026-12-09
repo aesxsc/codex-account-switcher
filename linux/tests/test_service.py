@@ -105,6 +105,62 @@ class ServiceRefreshTests(unittest.TestCase):
             self.assertTrue((root / "fake-codex-state.json").exists())
             self.assertIsNone(service.next_reset_check())
 
+    def test_browser_login_saves_a_new_profile(self):
+        with TempDir() as root:
+            store = make_store(root)
+            service = AccountService(store)
+            service.load()
+            script = fake_codex_script(root)
+            login_auth = root / "login-auth.json"
+            login_auth.write_bytes(make_auth("login-acct", "login@example.com"))
+            opened = []
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "CODEX_CLI_PATH": str(script),
+                    "CAS_FAKE_ACCOUNT_ID": "login-acct",
+                    "CAS_FAKE_EMAIL": "login@example.com",
+                    "CAS_FAKE_LOGIN_AUTH": str(login_auth),
+                },
+            ):
+                profile = service.login_new_account(
+                    lambda url: opened.append(url) or True
+                )
+            self.assertEqual(opened, ["https://example.com/login"])
+            self.assertEqual(profile.account_id, "login-acct")
+            self.assertEqual(profile.email, "login@example.com")
+            self.assertEqual(store.load_registry().find(profile.id).account_id, "login-acct")
+            self.assertEqual(
+                parse_credential_bytes(store.read_profile_auth(profile.id)).local_identity.account_id,
+                "login-acct",
+            )
+
+    def test_low_usage_callback_fires_for_active_account(self):
+        with TempDir() as root:
+            store = make_store(root)
+            profile = make_profile("a", "a@example.com")
+            seed_store(store, [profile])
+            service = AccountService(store)
+            service.load()
+            service.update_settings(low_usage_threshold=50, status_bar_usage_window="weekly")
+            notifications = []
+            service.on_low_usage = lambda title, message: notifications.append((title, message))
+            service._notify_if_low_usage(
+                profile,
+                profile.id.casefold(),
+                {"remainingPercent": 60, "resetsAt": iso(timedelta(days=2))},
+                {"remainingPercent": 45, "resetsAt": iso(timedelta(days=2))},
+            )
+            self.assertEqual(len(notifications), 1)
+            self.assertIn("45%", notifications[0][1])
+            service._notify_if_low_usage(
+                profile,
+                profile.id.casefold(),
+                {"remainingPercent": 40, "resetsAt": iso(timedelta(days=2))},
+                {"remainingPercent": 35, "resetsAt": iso(timedelta(days=2))},
+            )
+            self.assertEqual(len(notifications), 1)
+
     def test_refresh_credential_updates_identity(self):
         from codex_account_switcher.codex_rpc import refresh_credential_for
 
